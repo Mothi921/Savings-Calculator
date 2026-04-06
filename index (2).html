@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CashKaro Savings Calculator</title>
+<!-- QR code library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root {
+    --navy: #0a1628;
+    --navy2: #0f1f3d;
+    --navy3: #162444;
+    --card: #111d36;
+    --border: #1e2e50;
+    --tang: #FF6B2B;
+    --accent: #FF8C54;
+    --text: #e8edf8;
+    --muted: #6b7fa8;
+    --gold: #FFD166;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--navy);
+    color: var(--text);
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px 60px;
+  }
+
+  .blob { position:fixed; border-radius:50%; filter:blur(110px); opacity:0.12; pointer-events:none; }
+  .blob1 { width:420px; height:420px; background:var(--tang); top:-120px; right:-80px; }
+  .blob2 { width:360px; height:360px; background:#001a4d; bottom:-80px; left:-80px; }
+
+  /* ── CALCULATOR CARD ── */
+  .calc-card {
+    position:relative; z-index:1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 36px 32px;
+    width: 100%; max-width: 480px;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.5);
+  }
+  .calc-card::before {
+    content:''; position:absolute; top:0; left:16px; right:16px; height:2px;
+    background:linear-gradient(90deg,transparent,var(--tang),transparent); border-radius:2px;
+  }
+
+  .tag {
+    display:inline-flex; align-items:center; gap:6px;
+    background:rgba(255,107,43,0.12); border:1px solid rgba(255,107,43,0.25);
+    border-radius:999px; padding:4px 14px;
+    font-size:11px; color:var(--tang); letter-spacing:0.1em; text-transform:uppercase;
+    font-weight:600; margin-bottom:16px;
+  }
+  .tag .dot { width:5px; height:5px; background:var(--tang); border-radius:50%; animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+
+  h1 { font-size:28px; font-weight:800; letter-spacing:-0.03em; line-height:1.1; margin-bottom:6px; }
+  h1 span { color:var(--tang); }
+  .subtitle { font-size:13px; color:var(--muted); margin-bottom:28px; }
+
+  .input-group { margin-bottom:16px; }
+  .input-group label {
+    display:flex; align-items:center; justify-content:space-between;
+    font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em;
+    font-weight:600; margin-bottom:7px;
+  }
+  .platform-tag {
+    background:rgba(255,255,255,0.05); border-radius:4px; padding:2px 8px;
+    font-size:11px; color:var(--muted); font-weight:400; text-transform:none; letter-spacing:0;
+  }
+  .input-wrap { position:relative; }
+  .input-wrap .rupee {
+    position:absolute; left:14px; top:50%; transform:translateY(-50%);
+    font-size:16px; font-weight:700; color:var(--muted);
+  }
+  input[type=number] {
+    width:100%; background:rgba(255,255,255,0.04);
+    border:1px solid var(--border); border-radius:12px;
+    padding:13px 16px 13px 30px;
+    font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;
+    font-size:18px; font-weight:700; color:var(--text);
+    outline:none; transition:border-color 0.2s;
+    -moz-appearance:textfield;
+  }
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance:none; }
+  input[type=number]:focus { border-color:rgba(255,107,43,0.45); }
+  input[type=number]::placeholder { color:#1e2e50; }
+
+  .divider { height:1px; background:var(--border); margin:22px 0; }
+
+  .result-box {
+    background:linear-gradient(135deg,#0f1d3a,#162040);
+    border:1px solid rgba(255,107,43,0.25); border-radius:16px;
+    padding:24px; margin-bottom:18px; text-align:center;
+    min-height:116px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; transition:all 0.3s;
+  }
+  .result-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.09em; font-weight:600; margin-bottom:8px; }
+  .result-amount {
+    font-weight:800; font-size:54px; color:var(--tang);
+    line-height:1; letter-spacing:-0.03em; transition:all 0.35s;
+  }
+  .result-amount.zero { color:#1e2e50; }
+  .result-sub { font-size:13px; color:var(--muted); margin-top:8px; }
+  .result-sub strong { color:var(--text); }
+
+  .breakdown { display:none; flex-direction:column; gap:8px; margin-bottom:18px; }
+  .breakdown.show { display:flex; }
+  .br-row {
+    display:flex; justify-content:space-between; align-items:center;
+    background:rgba(255,255,255,0.03); border:1px solid var(--border);
+    border-radius:10px; padding:11px 14px;
+    animation:fadeUp 0.35s ease both;
+  }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:none;} }
+  .br-row:nth-child(1){animation-delay:0s;} .br-row:nth-child(2){animation-delay:0.05s;}
+  .br-row:nth-child(3){animation-delay:0.1s;} .br-row:nth-child(4){animation-delay:0.15s;}
+  .br-label { font-size:13px; color:var(--muted); }
+  .br-value { font-weight:800; font-size:15px; color:var(--tang); }
+
+  .milestone {
+    display:none; background:rgba(255,209,102,0.07);
+    border:1px solid rgba(255,209,102,0.22); border-radius:12px;
+    padding:13px 16px; margin-bottom:18px;
+    font-size:13px; color:var(--gold); text-align:center;
+    animation:fadeUp 0.4s ease both;
+  }
+  .milestone.show { display:block; }
+
+  .calc-btn {
+    width:100%; background:var(--tang); color:#fff;
+    font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;
+    font-weight:800; font-size:15px; padding:15px; border-radius:12px;
+    border:none; cursor:pointer; letter-spacing:0.01em;
+    transition:transform 0.15s,background 0.15s; margin-bottom:12px;
+  }
+  .calc-btn:hover { transform:scale(1.02); background:var(--accent); }
+
+  .join-link { display:block; text-align:center; font-size:12px; color:var(--muted); }
+  .join-link a { color:var(--tang); text-decoration:none; font-weight:600; }
+  .join-link a:hover { text-decoration:underline; }
+
+  /* ── QR CARD SECTION ── */
+  .qr-section {
+    position:relative; z-index:1;
+    width:100%; max-width:480px;
+    margin-top:36px;
+  }
+  .qr-section-label {
+    font-size:11px; color:var(--muted); text-transform:uppercase;
+    letter-spacing:0.1em; font-weight:600; text-align:center; margin-bottom:16px;
+  }
+
+  /* The white business card */
+  .qr-card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 22px 24px;
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    box-shadow: 0 16px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,107,43,0.15);
+  }
+  .qr-left { flex-shrink:0; }
+  #qrcode-box {
+    width: 96px; height: 96px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #f5f7ff;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #qrcode-box canvas, #qrcode-box img { width:96px!important; height:96px!important; display:block; }
+
+  .qr-right { flex:1; }
+  .qr-brand {
+    font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;
+    font-weight:800; font-size:17px; color:var(--tang);
+    letter-spacing:-0.02em;
+  }
+  .qr-headline {
+    font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;
+    font-weight:700; font-size:13px; color:#111;
+    line-height:1.3; margin-top:3px;
+  }
+  .qr-sub { font-size:11px; color:#777; margin-top:5px; line-height:1.45; }
+  .qr-url {
+    font-size:10px; color:var(--tang); font-weight:600;
+    margin-top:9px; letter-spacing:0.02em;
+  }
+  .qr-dtu {
+    display:inline-block; background:#fff3ee; color:var(--tang);
+    font-size:10px; font-weight:700; padding:2px 9px;
+    border-radius:4px; margin-top:5px; letter-spacing:0.04em;
+  }
+
+  .print-hint {
+    text-align:center; margin-top:14px;
+    font-size:11px; color:var(--muted);
+  }
+  .print-btn {
+    display:inline-block; margin-top:8px;
+    background:none; border:1px solid var(--border); border-radius:8px;
+    color:var(--muted); font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;
+    font-size:11px; font-weight:600; padding:7px 16px; cursor:pointer;
+    transition:border-color 0.2s,color 0.2s;
+  }
+  .print-btn:hover { border-color:var(--tang); color:var(--tang); }
+
+  @media print {
+    body { background:#fff; padding:0; align-items:flex-start; }
+    .blob, .calc-card, .qr-section-label, .print-hint { display:none!important; }
+    .qr-section { max-width:100%; margin:0; }
+    .qr-card { box-shadow:none; border:1px solid #ddd; border-radius:12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="blob blob1"></div>
+<div class="blob blob2"></div>
+
+<!-- CALCULATOR -->
+<div class="calc-card">
+  <div class="tag"><span class="dot"></span>CashKaro × DTU</div>
+  <h1>What are you<br/><span>leaving behind?</span></h1>
+  <p class="subtitle">Enter your monthly spend — see the cashback you're missing.</p>
+
+  <div class="input-group">
+    <label>Amazon <span class="platform-tag">~4% cashback</span></label>
+    <div class="input-wrap"><span class="rupee">₹</span>
+      <input type="number" id="amazon" placeholder="0" min="0" oninput="calculate()"/>
+    </div>
+  </div>
+  <div class="input-group">
+    <label>Myntra <span class="platform-tag">~6% cashback</span></label>
+    <div class="input-wrap"><span class="rupee">₹</span>
+      <input type="number" id="myntra" placeholder="0" min="0" oninput="calculate()"/>
+    </div>
+  </div>
+  <div class="input-group">
+    <label>Flipkart <span class="platform-tag">~3.5% cashback</span></label>
+    <div class="input-wrap"><span class="rupee">₹</span>
+      <input type="number" id="flipkart" placeholder="0" min="0" oninput="calculate()"/>
+    </div>
+  </div>
+  <div class="input-group">
+    <label>Zomato / Swiggy <span class="platform-tag">~2% cashback</span></label>
+    <div class="input-wrap"><span class="rupee">₹</span>
+      <input type="number" id="food" placeholder="0" min="0" oninput="calculate()"/>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="result-box">
+    <div class="result-label">You could earn every month</div>
+    <div class="result-amount zero" id="result">₹0</div>
+    <div class="result-sub" id="result-sub">Enter your spends above ↑</div>
+  </div>
+
+  <div class="breakdown" id="breakdown">
+    <div class="br-row"><span class="br-label">🛒 Amazon cashback</span><span class="br-value" id="br-amazon">₹0</span></div>
+    <div class="br-row"><span class="br-label">👗 Myntra cashback</span><span class="br-value" id="br-myntra">₹0</span></div>
+    <div class="br-row"><span class="br-label">📦 Flipkart cashback</span><span class="br-value" id="br-flipkart">₹0</span></div>
+    <div class="br-row"><span class="br-label">🍔 Food cashback</span><span class="br-value" id="br-food">₹0</span></div>
+  </div>
+
+  <div class="milestone" id="milestone"></div>
+
+  <button class="calc-btn" onclick="window.open('https://cashkaro.com','_blank')">Start Earning on CashKaro →</button>
+  <div class="join-link">Saving already? Check <a href="cashkaro-dtu-leaderboard.html">DTU's leaderboard →</a></div>
+</div>
+
+<!-- QR CARD -->
+<div class="qr-section">
+  <div class="qr-section-label">📇 Printable Judge Card — scan to open calculator live</div>
+  <div class="qr-card">
+    <div class="qr-left">
+      <div id="qrcode-box"></div>
+    </div>
+    <div class="qr-right">
+      <div class="qr-brand">CashKaro</div>
+      <div class="qr-headline">How much are you leaving on the table?</div>
+      <div class="qr-sub">Scan to calculate your monthly cashback in 30 seconds.</div>
+      <div class="qr-url">cashkaro-dtu.vercel.app/calculator</div>
+      <div class="qr-dtu">DTU · Semester II 2025</div>
+    </div>
+  </div>
+  <div class="print-hint">
+    Hand one to each judge · <button class="print-btn" onclick="window.print()">🖨 Print Card</button>
+  </div>
+</div>
+
+<script>
+  // ── Generate QR Code ──
+  window.addEventListener('load', function() {
+    new QRCode(document.getElementById('qrcode-box'), {
+      text: 'https://cashkaro-dtu.vercel.app/calculator',
+      width: 96,
+      height: 96,
+      colorDark: '#FF6B2B',
+      colorLight: '#f5f7ff',
+      correctLevel: QRCode.CorrectLevel.H
+    });
+  });
+
+  // ── Calculator ──
+  const rates = { amazon:0.04, myntra:0.06, flipkart:0.035, food:0.02 };
+
+  function fmt(n){ return '₹' + Math.round(n).toLocaleString('en-IN'); }
+
+  function calculate(){
+    const a  = parseFloat(document.getElementById('amazon').value)  || 0;
+    const m  = parseFloat(document.getElementById('myntra').value)  || 0;
+    const f  = parseFloat(document.getElementById('flipkart').value) || 0;
+    const fd = parseFloat(document.getElementById('food').value)    || 0;
+
+    const ca = a * rates.amazon, cm = m * rates.myntra,
+          cf = f * rates.flipkart, cfd = fd * rates.food;
+    const total = ca + cm + cf + cfd;
+
+    const resultEl   = document.getElementById('result');
+    const subEl      = document.getElementById('result-sub');
+    const breakdown  = document.getElementById('breakdown');
+    const milestone  = document.getElementById('milestone');
+
+    if(total === 0){
+      resultEl.textContent = '₹0';
+      resultEl.className = 'result-amount zero';
+      subEl.textContent = 'Enter your spends above ↑';
+      breakdown.classList.remove('show');
+      milestone.classList.remove('show');
+      return;
+    }
+
+    resultEl.textContent = fmt(total);
+    resultEl.className = 'result-amount';
+    const yearly = total * 12;
+    subEl.innerHTML = `That's <strong>${fmt(yearly)}</strong> a year — real money in your account.`;
+
+    document.getElementById('br-amazon').textContent  = fmt(ca);
+    document.getElementById('br-myntra').textContent  = fmt(cm);
+    document.getElementById('br-flipkart').textContent = fmt(cf);
+    document.getElementById('br-food').textContent    = fmt(cfd);
+    breakdown.classList.add('show');
+
+    let msg = '';
+    if(yearly >= 5000)      msg = `🎓 ${fmt(yearly)} a year covers your semester printing costs — twice over.`;
+    else if(yearly >= 2000) msg = `🍕 That's ${Math.floor(yearly/200)}+ dinners at Connaught Place — on CashKaro.`;
+    else if(yearly >= 500)  msg = `☕ That's ${Math.floor(yearly/80)}+ chai + Maggi sessions at the dhaba.`;
+    else                    msg = `🚀 Even small spends add up. Start saving today.`;
+
+    milestone.textContent = msg;
+    milestone.classList.add('show');
+  }
+</script>
+</body>
+</html>
